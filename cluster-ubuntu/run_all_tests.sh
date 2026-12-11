@@ -170,22 +170,20 @@ run_part1() {
   } > "$RES/bt10_output.txt"
 }
 
-run_part2() {
+run_part2a() {
   bash /workspace/data/download_dataexpo.sh 10y_plus
   cp -f /home/hadoopuser/Desktop/carriers.csv "$CSV_DIR/carriers.csv"
 
-  echo "=== [PART2A] Running Multi-Query Pig batch 2A (BT11-BT14) ==="
-  pig -x mapreduce "$SCR/batch_part2a.pig" > "$RES/batch_part2a.log" 2>&1
-  echo "=== [PART2B] Running Multi-Query Pig batch 2B (BT16-BT19) ==="
-  pig -x mapreduce "$SCR/batch_part2b.pig" > "$RES/batch_part2b.log" 2>&1
-
-  echo "=== [BT12 EXTRA] Running CancellationCode analysis on 2004 & 2008 ==="
+  echo "=== [PART2A-1] BT11 & BT12 (1987-1996) ==="
+  pig -x mapreduce "$SCR/batch_part2a1.pig" > "$RES/batch_part2a1.log" 2>&1
+  echo "=== [PART2A-2] BT13 (JOIN & COGROUP) & BT14 (Level) ==="
+  pig -x mapreduce "$SCR/batch_part2a2.pig" > "$RES/batch_part2a2.log" 2>&1
+  echo "=== [BT12 EXTRA] 2004 & 2008 CancellationCode ==="
   pig -x mapreduce "$SCR/bt12_extra_2004_2008.pig" > "$RES/bt12_extra.log" 2>&1
 
   for item in \
     "bt11_cancel_rate_carrier" "bt12_check_87_96" "bt12_check_extra" "bt12_dist_extra" \
-    "bt13_join_carriers" "bt13_cogroup_demo" "bt14_level_carrier" \
-    "bt16_year_delay" "bt17_month_cancel_rate" "bt18_top10_dest" "bt19_hour_dep_delay"; do
+    "bt13_join_carriers" "bt13_cogroup_demo" "bt14_level_carrier"; do
     merge_hdfs_csv "/user/hadoopuser/${item}" "$CSV_DIR/${item}.csv"
   done
 
@@ -212,6 +210,20 @@ run_part2() {
     cat "$CSV_DIR/bt13_cogroup_demo.csv"
   } > "$RES/bt13_output.txt"
   { echo "=== BT14: Phan loai muc do tre theo hang (DungGio <=0, TreNhe 1..15, TreNang >15) ==="; echo "Carrier,TotalValid,DungGio,TreNhe,TreNang,PctDungGio,PctTreNhe,PctTreNang"; cat "$CSV_DIR/bt14_level_carrier.csv"; } > "$RES/bt14_output.txt"
+}
+
+run_part2b() {
+  bash /workspace/data/download_dataexpo.sh 10y
+
+  echo "=== [PART2B-1] BT16 & BT17 ==="
+  pig -x mapreduce "$SCR/batch_part2b1.pig" > "$RES/batch_part2b1.log" 2>&1
+  echo "=== [PART2B-2] BT18 & BT19 ==="
+  pig -x mapreduce "$SCR/batch_part2b2.pig" > "$RES/batch_part2b2.log" 2>&1
+
+  for item in "bt16_year_delay" "bt17_month_cancel_rate" "bt18_top10_dest" "bt19_hour_dep_delay"; do
+    merge_hdfs_csv "/user/hadoopuser/${item}" "$CSV_DIR/${item}.csv"
+  done
+
   { echo "=== BT16: Tong ArrDelay duong theo nam (1987-1996) ==="; echo "Year,TotalArrDelayMin,NLateFlights"; cat "$CSV_DIR/bt16_year_delay.csv"; } > "$RES/bt16_output.txt"
   { echo "=== BT17: Ty le huy chuyen theo thang (12 thang) ==="; echo "Month,TotalFlights,CancelledFlights,CancelPct"; cat "$CSV_DIR/bt17_month_cancel_rate.csv"; } > "$RES/bt17_output.txt"
   { echo "=== BT18: 10 san bay den (Dest) dong nhat ==="; echo "Dest,NArrivals"; cat "$CSV_DIR/bt18_top10_dest.csv"; } > "$RES/bt18_output.txt"
@@ -250,6 +262,11 @@ run_part2() {
     echo "=== Kiem tra ket qua 10 nam (default_parallel 4) ==="
     hdfs dfs -cat /user/hadoopuser/bt15_c_par4/part-*
   } > "$RES/bt15_output.txt"
+}
+
+run_part2() {
+  run_part2a
+  run_part2b
 }
 
 run_part3() {
@@ -310,6 +327,8 @@ case "$PHASE" in
   bootstrap) bootstrap_cluster ;;
   part1) run_part1 ;;
   part2) run_part2 ;;
+  part2a) run_part2a ;;
+  part2b) run_part2b ;;
   part3) run_part3 ;;
   *) echo "Unknown phase: $PHASE"; exit 1 ;;
 esac

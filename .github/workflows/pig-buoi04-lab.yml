@@ -22,64 +22,15 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  part1-main-basic:
+  part2a-bt11-bt14:
     needs: [ build-image ]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - name: Free runner disk space for 10-year Data Expo HDFS storage
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
-          df -h
-          mkdir -p results_cluster/screenshots results_cluster/csv
-          chmod -R 777 results_cluster
-      - uses: docker/setup-buildx-action@v3
-      - name: Load cached Docker image
-        uses: docker/build-push-action@v6
-        with:
-          context: ./cluster-ubuntu
-          file: ./cluster-ubuntu/Dockerfile
-          load: true
-          push: false
-          tags: hadoop-pig-buoi04:3.3.6-0.17.0
-          cache-from: type=gha
-      - name: Start 3-node Hadoop+Pig cluster & run Part 1 (Bai 1-5, Muc 6, BT01-BT10)
-        run: |
-          docker compose -f cluster-ubuntu/docker-compose.yml up -d --no-build
-          docker exec -u hadoopuser hadoop-master bash /workspace/cluster-ubuntu/run_all_tests.sh bootstrap
-          docker exec -u hadoopuser hadoop-master bash /workspace/cluster-ubuntu/run_all_tests.sh part1
-      - name: Capture real Hadoop Web UI screenshots (:9870, :8088, :19888)
-        run: |
-          CHROME_BIN="$(command -v google-chrome || command -v chromium-browser || command -v chromium)"
-          snap_url() {
-            local out="$1" url="$2" size="${3:-1366,950}"
-            "$CHROME_BIN" --headless=new --no-sandbox --disable-gpu --hide-scrollbars \
-              --virtual-time-budget=12000 --window-size="$size" --screenshot="$out" "$url" || true
-          }
-          snap_url results_cluster/screenshots/thuchanh_hdfs_overview.png "http://localhost:9870/dfshealth.html#tab-overview"
-          snap_url results_cluster/screenshots/thuchanh_hdfs_dataexpo.png "http://localhost:9870/explorer.html#/dataexpo"
-          snap_url results_cluster/screenshots/bt10_2.png "http://localhost:9870/explorer.html#/user/hadoopuser/bt04_top10_carrier"
-          snap_url results_cluster/screenshots/bt10_3.png "http://localhost:8088/cluster/apps"
-          snap_url results_cluster/screenshots/thuchanh_jobhistory.png "http://localhost:19888/jobhistory"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: results-part1
-          path: results_cluster/
-      - if: always()
-        run: docker compose -f cluster-ubuntu/docker-compose.yml down -v
-
-  part2-adv-hw1:
-    needs: [ build-image ]
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Free runner disk space
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
-          df -h
           mkdir -p results_cluster/screenshots results_cluster/csv
           chmod -R 777 results_cluster
       - uses: docker/setup-buildx-action@v3
@@ -92,30 +43,28 @@ jobs:
           push: false
           tags: hadoop-pig-buoi04:3.3.6-0.17.0
           cache-from: type=gha
-      - name: Start 3-node Hadoop+Pig cluster & run Part 2 (BT11-BT19)
+      - name: Run Part 2A (BT11-BT14 + BT12 extra 2004/2008)
         run: |
           docker compose -f cluster-ubuntu/docker-compose.yml up -d --no-build
           docker exec -u hadoopuser hadoop-master bash /workspace/cluster-ubuntu/run_all_tests.sh bootstrap
-          docker exec -u hadoopuser hadoop-master bash /workspace/cluster-ubuntu/run_all_tests.sh part2
+          docker exec -u hadoopuser hadoop-master bash /workspace/cluster-ubuntu/run_all_tests.sh part2a
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: results-part2
+          name: results-part2a
           path: results_cluster/
       - if: always()
         run: docker compose -f cluster-ubuntu/docker-compose.yml down -v
 
-  part3-hw2:
+  part2b-bt15-bt19:
     needs: [ build-image ]
-    if: false
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Free runner disk space
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
-          df -h
           mkdir -p results_cluster/screenshots results_cluster/csv
           chmod -R 777 results_cluster
       - uses: docker/setup-buildx-action@v3
@@ -128,21 +77,21 @@ jobs:
           push: false
           tags: hadoop-pig-buoi04:3.3.6-0.17.0
           cache-from: type=gha
-      - name: Start 3-node Hadoop+Pig cluster & run Part 3 (BT21-BT25)
+      - name: Run Part 2B (BT16-BT19 + BT15 benchmark)
         run: |
           docker compose -f cluster-ubuntu/docker-compose.yml up -d --no-build
           docker exec -u hadoopuser hadoop-master bash /workspace/cluster-ubuntu/run_all_tests.sh bootstrap
-          docker exec -u hadoopuser hadoop-master bash /workspace/cluster-ubuntu/run_all_tests.sh part3
+          docker exec -u hadoopuser hadoop-master bash /workspace/cluster-ubuntu/run_all_tests.sh part2b
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: results-part3
+          name: results-part2b
           path: results_cluster/
       - if: always()
         run: docker compose -f cluster-ubuntu/docker-compose.yml down -v
 
   merge-and-render:
-    needs: [ part1-main-basic, part2-adv-hw1, part3-hw2 ]
+    needs: [ part2a-bt11-bt14, part2b-bt15-bt19 ]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -152,7 +101,7 @@ jobs:
         with:
           pattern: results-part*
           path: merged_tmp
-      - name: Merge logs, plot all matplotlib charts & render terminal screenshots
+      - name: Merge logs, plot charts & render terminal screenshots
         run: |
           mkdir -p results_cluster/csv results_cluster/screenshots
           for d in merged_tmp/results-part*; do
@@ -163,10 +112,7 @@ jobs:
           python3 cluster-ubuntu/plot_all_charts.py results_cluster
           CHROME_BIN="$(command -v google-chrome || command -v chromium-browser || command -v chromium)"
           python3 cluster-ubuntu/render_terminal_screenshots.py "$CHROME_BIN" results_cluster
-          ls -lh results_cluster/
-          ls -lh results_cluster/csv/
-          ls -lh results_cluster/screenshots/
       - uses: actions/upload-artifact@v4
         with:
-          name: pig-buoi04-results
+          name: pig-buoi04-part2-results
           path: results_cluster/
