@@ -1,0 +1,7 @@
+results_cluster/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+data/*.csv
+data/*.bz2
+!data/carriers.csv
