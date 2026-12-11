@@ -87,12 +87,10 @@ run_part1() {
     pig -x local "$SCR/bt01_local.pig" 2>&1 | grep -vE '\[main\] (INFO|WARN)|SLF4J:|log4j:' || true
   } > "$RES/bt01_output.txt"
 
-  echo "=== [PART1] Running Multi-Query Pig batch (Bai 1-5, Muc 6.2-6.6, BT02-BT09) ==="
-  T0=$(date +%s.%N)
-  pig -x mapreduce "$SCR/batch_part1.pig" > "$RES/batch_part1.log" 2>&1
-  T1=$(date +%s.%N)
-  ELAPSED=$(python3 -c "print(f'{$T1 - $T0:.2f}')")
-  echo "batch_part1 elapsed: ${ELAPSED}s"
+  echo "=== [PART1A] Running Multi-Query Pig batch 1A (Bai 1-5) ==="
+  pig -x mapreduce "$SCR/batch_part1a.pig" > "$RES/batch_part1a.log" 2>&1
+  echo "=== [PART1B] Running Multi-Query Pig batch 1B (Muc 6.2-6.6, BT02-BT09) ==="
+  pig -x mapreduce "$SCR/batch_part1b.pig" > "$RES/batch_part1b.log" 2>&1
 
   for item in \
     "bai1_month_delay" "bai2_max_arr" "bai2_max_dep" "bai3_best5_carrier" \
@@ -176,8 +174,10 @@ run_part2() {
   bash /workspace/data/download_dataexpo.sh 10y_plus
   cp -f /home/hadoopuser/Desktop/carriers.csv "$CSV_DIR/carriers.csv"
 
-  echo "=== [PART2] Running Multi-Query Pig batch (BT11-BT14, BT16-BT19) ==="
-  pig -x mapreduce "$SCR/batch_part2.pig" > "$RES/batch_part2.log" 2>&1
+  echo "=== [PART2A] Running Multi-Query Pig batch 2A (BT11-BT14) ==="
+  pig -x mapreduce "$SCR/batch_part2a.pig" > "$RES/batch_part2a.log" 2>&1
+  echo "=== [PART2B] Running Multi-Query Pig batch 2B (BT16-BT19) ==="
+  pig -x mapreduce "$SCR/batch_part2b.pig" > "$RES/batch_part2b.log" 2>&1
 
   echo "=== [BT12 EXTRA] Running CancellationCode analysis on 2004 & 2008 ==="
   pig -x mapreduce "$SCR/bt12_extra_2004_2008.pig" > "$RES/bt12_extra.log" 2>&1
